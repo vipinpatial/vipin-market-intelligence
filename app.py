@@ -66,12 +66,17 @@ def dashboard():
     if missing: st.warning('Unavailable: '+', '.join(missing))
     rows=[]; paths={}; enriched={}
     for s,d in raw.items():
+        d=d.dropna(subset=['Open','High','Low','Close']).sort_index()
+        d=d.loc[~d.index.isna()]
+        if len(d)<2: continue
         d=indicators(d); enriched[s]=d; last=d.iloc[-1]
         if interval=='1d': session=d.tail(2); base=session.Close.iloc[0]
         else:
             idx=d.index.tz_convert('Asia/Kolkata') if d.index.tz is not None else d.index
-            session=d.loc[idx.date==idx[-1].date]; base=session.Open.iloc[0]
-        if base<=0: continue
+            session=d.loc[idx.date==idx[-1].date()]
+            if session.empty: continue
+            base=session.Open.iloc[0]
+        if not np.isfinite(base) or base<=0: continue
         path=(session.Close/base-1)*100; paths[s]=path
         rows.append({'Symbol':s,'Sector':universe[s],'Price':last.Close,'Change %':path.iloc[-1],'RSI':last.RSI,'RVOL':last.RVOL,'Trend':'Above EMA20' if last.Close>last.EMA20 else 'Below EMA20','Breakout':'Up' if last.Close>last.Resistance else 'Down' if last.Close<last.Support else '—','Last candle':str(d.index[-1])})
     if not rows: st.warning('No usable prices.'); return
